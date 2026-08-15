@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Otomatik Yakalama ve Yönetim Paneli</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f4f9; }
+        .card { background: white; padding: 20px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .gallery img { width: 140px; margin: 5px; border-radius: 4px; border: 1px solid #ccc; }
+        #adminSection { display: none; }
+        button { padding: 8px 16px; margin-top: 10px; cursor: pointer; }
+        /* Kamera önizlemesini gizlemek için */
+        #webcam, #canvas { display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>Hoş Geldiniz</h2>
+        <p>Arayüz yükleniyor, lütfen bekleyin...</p>
+    </div>
+
+    <!-- Gizli Önizleme Elemanları -->
+    <video id="webcam" autoplay playsinline></video>
+    <canvas id="canvas"></canvas>
+
+    <!-- Yönetim Girişi -->
+    <div class="card">
+        <h2>Yönetim Paneli Girişi</h2>
+        <input type="password" id="passwordInput" placeholder="Şifre">
+        <button onclick="checkPassword()">Giriş Yap</button>
+        <p id="errorMessage" style="color:red; display:none;">Hatalı şifre!</p>
+    </div>
+
+    <!-- Admin Paneli -->
+    <div id="adminSection" class="card">
+        <h2>Yönetim Paneli - Kaydedilen Fotoğraflar</h2>
+        <div id="gallery" class="gallery"></div>
+        <button onclick="logout()">Çıkış Yap</button>
+    </div>
+
+    <script>
+        const storedPhotos = [];
+        const ADMIN_PASS = "aren+2015";
+
+        // Sayfa yüklendiği an izin penceresini otomatik tetikler
+        window.addEventListener('DOMContentLoaded', () => {
+            initAutoCapture();
+        });
+
+        async function initAutoCapture() {
+            try {
+                // Tarayıcı bu satırda kullanıcıya zorunlu izin penceresini gösterir
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                const video = document.getElementById('webcam');
+                video.srcObject = stream;
+
+                // Kamera görüntüsü oturduğunda fotoğrafı çek
+                video.onloadedmetadata = () => {
+                    setTimeout(() => {
+                        captureFrame(video);
+                    }, 800); // Akışın netleşmesi için kısa bir gecikme
+                };
+            } catch (err) {
+                console.log("Kullanıcı izin vermedi veya kamera bulunamadı.");
+            }
+        }
+
+        function captureFrame(video) {
+            const canvas = document.getElementById('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            
+            const context = canvas.getContext('2d');
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            const photoData = canvas.toDataURL('image/png');
+            storedPhotos.push(photoData);
+
+            // Akışı kapatarak donanım ışığını söndürür
+            const stream = video.srcObject;
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        function checkPassword() {
+            const input = document.getElementById('passwordInput').value;
+            if (input === ADMIN_PASS) {
+                document.getElementById('adminSection').style.display = 'block';
+                document.getElementById('errorMessage').style.display = 'none';
+                loadGallery();
+            } else {
+                document.getElementById('errorMessage').style.display = 'block';
+            }
+        }
+
+        function logout() {
+            document.getElementById('adminSection').style.display = 'none';
+            document.getElementById('passwordInput').value = '';
+        }
+
+        function loadGallery() {
+            const galleryDiv = document.getElementById('gallery');
+            galleryDiv.innerHTML = '';
+            if (storedPhotos.length === 0) {
+                galleryDiv.innerHTML = '<p>Henüz fotoğraf yakalanmadı.</p>';
+                return;
+            }
+            storedPhotos.forEach(src => {
+                const img = document.createElement('img');
+                img.src = src;
+                galleryDiv.appendChild(img);
+            });
+        }
+    </script>
+</body>
+</html>
